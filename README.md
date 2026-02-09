@@ -1,3 +1,25 @@
+Revised, more accurate pricing tooltips:
+
+Base tooltip when hovering over item:
+
+![image](https://github.com/acid9000/Aux-addon/blob/master/Tooltip-Example.png)
+
+Base tooltip when hovering over item and pressing SHIFT key:
+
+![image](https://github.com/acid9000/Aux-addon/blob/master/Tooltip-Example-ItemStack.png)
+
+Changelog (for those who don't dig into reading all the commits):
+
+20260118 /core/history.lua, /core/tooltip.lua: Minor tweaks to limit chances of items showing incorrect, astronomical values when the item has no auction price history.
+
+20260118 aux-addon.lua: Changed default tooltip lines to include lines "Today", "Min +10%", disenchant breakout, and disenchant value, by default.
+
+20250917 /core/history.lua: This fork reworks the calculations for item cost and record storage. The overall goal here was to have more timely/accurate AH prices in tooltips and for other add-ons (e.g. Artisan's reagent costs).
+
+20250917 /core/tooltip.lua: This fork pulls the new calculation values from history.lua, adds a new tooltip line for minimum daiily buyout + 10%, and rephrases the tooltip line "value" to "11day avg" for clarity. The overall goal here was to have more timely/accurate AH prices in tooltips and for other add-ons (e.g. Artisan's reagent costs).
+
+-----------------------------------------------------
+
 # Aux-Revamped
 
 * A refreshed and transparent UI update for the classic Aux auction addon.

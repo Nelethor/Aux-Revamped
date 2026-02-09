@@ -1,5 +1,9 @@
 module 'aux.core.tooltip'
 
+--  Fork created 20250917: This fork pulls the new calculation values from history.lua, adds a new tooltip line for minimum daiily buyout + 10%, and rephrases the tooltip line "value" to "11day avg" for clarity. The overall goal here was to have more timely/accurate AH prices in tooltips and for other add-ons (e.g. Artisan's reagent costs).
+--  Changes 20251231: Changing Disenchant value and info to dark purple and vendor value to brown. Copied from @Bestoriop's pull request to @Nelethor's master project in September, but still unapproved.
+--  Changes 20260118: Cleaning up errors that created astronomical prices.
+
 local T = require 'T'
 local aux = require 'aux'
 local info = require 'aux.util.info'
@@ -51,13 +55,13 @@ end
 
 function M.extend_tooltip(tooltip, link, quantity)
     local item_id, suffix_id = info.parse_link(link)
-    quantity = IsShiftKeyDown() and quantity or 1
+    local quantity = IsShiftKeyDown() and quantity or 1
     local item_info = T.temp-info.item(item_id)
     if item_info then
         local distribution = disenchant.distribution(item_info.slot, item_info.quality, item_info.level, item_id)
         if getn(distribution) > 0 then
             if settings.disenchant_distribution then
-                tooltip:AddLine('Disenchants into:', {r=1, g=1, b=1})
+                tooltip:AddLine(aux.color.darkpurple('Disenchants into:'), {r=1, g=1, b=1}) -- Changed 20251231: Copied from @bestoriop's pull request to @nelethor's master project.
                 sort(distribution, function(a,b) return a.probability > b.probability end)
                 for _, event in ipairs(distribution) do
                     tooltip:AddLine(format('  %s%% %s (%s-%s)', event.probability * 100, info.display_name(event.item_id, true) or 'item:' .. event.item_id, event.min_quantity, event.max_quantity), {r=1, g=1, b=1})
@@ -65,14 +69,14 @@ function M.extend_tooltip(tooltip, link, quantity)
             end
             if settings.disenchant_value then
                 local disenchant_value = disenchant.value(item_info.slot, item_info.quality, item_info.level, item_id)
-                tooltip:AddLine('Disenchant: ' .. (disenchant_value and money.to_string(disenchant_value) or UNKNOWN), {r=1, g=1, b=1})
+                tooltip:AddLine(aux.color.darkpurple('Disenchant:') .. ' ' .. (disenchant_value and money.to_string(disenchant_value) or UNKNOWN), {r=1, g=1, b=1})
             end
         end
     end
     if settings.merchant_buy then
         local _, price, limited = info.merchant_info(item_id)
         if price then
-            tooltip:AddLine('Vendor Buy ' .. (limited and '(limited): ' or ': ') .. money.to_string(price * quantity), {r=1, g=1, b=1})
+            tooltip:AddLine(aux.color.tooltip.merchant('Vendor Buy' .. (limited and ' (limited):' or ':')) .. ' ' .. money.to_string(price * quantity), {r=1, g=1, b=1})
         end
     end
     if settings.merchant_sell then
@@ -85,19 +89,23 @@ function M.extend_tooltip(tooltip, link, quantity)
             price = ShaguTweaks.SellValueDB[item_id] / charges
         end
         if price ~= 0 then
-            tooltip:AddLine('Vendor: ' .. (price and money.to_string(price * quantity) or UNKNOWN), {r=1, g=1, b=1})
-        end
+            tooltip:AddLine(aux.color.tooltip.merchant('Vendor:') .. ' ' .. (price and money.to_string(price * quantity) or UNKNOWN), {r=1, g=1, b=1})
+		end
     end
     local auctionable = not item_info or info.auctionable(T.temp-info.tooltip('link', item_info.itemstring), item_info.quality)
     local item_key = (item_id or 0) .. ':' .. (suffix_id or 0)
     local value = history.value(item_key)
     if auctionable then
         if settings.value then
-            tooltip:AddLine('|cFFFFFFFFValue:|r ' .. (value and money.to_string(value * quantity) or UNKNOWN), {r=1, g=1, b=1})
+			--  Patched 20250914: "Value" wording makes no sense, so rephrased it to reflect what it actually is, the eleven-day moving average of an item's price on the AH.
+            tooltip:AddLine('|cFFFFFFFF11day Avg:|r ' .. (value and money.to_string(value * quantity) or UNKNOWN), {r=1, g=1, b=1})
         end
         if settings.daily then
-            local market_value = history.market_value(item_key)
+            local market_value = history.market_value(item_key) or value
             tooltip:AddLine('Today: ' .. (market_value and money.to_string(market_value * quantity) .. ' (' .. gui.percentage_historical(aux.round(market_value / value * 100)) .. ')' or UNKNOWN), {r=1, g=1, b=1})
+			-- Added 20250914: created the below local record "avg" to display a new line in the tooltip if "daily" is set to TRUE/on. This value takes the daily minimum buyout and multiplies it by 1.1 (10% price increase) to give the user a more accurate and timely item price.
+			local avg = history.avg(item_key)
+            tooltip:AddLine('Min +10%: ' .. (avg and money.to_string(avg * quantity) .. ' (' .. gui.percentage_historical(aux.round(avg / value * 100)) .. ')' or UNKNOWN), {r=1, g=1, b=1})        
         end
     end
 
